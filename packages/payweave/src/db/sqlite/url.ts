@@ -37,12 +37,35 @@ export interface BetterSqlite3DatabaseLike {
   pragma(source: string): unknown;
 }
 
-/** The minimal shape of an `@libsql/client` `Client` this adapter relies on. */
-export interface LibsqlClientLike {
+/** The statement-running surface shared by an `@libsql/client` `Client` and its `Transaction`. */
+export interface LibsqlExecutable {
   execute(
     stmt: { sql: string; args: readonly unknown[] } | string,
   ): Promise<{ rows: ReadonlyArray<Record<string, unknown>> }>;
+}
+
+/**
+ * The minimal shape of an `@libsql/client` `Transaction` this adapter relies
+ * on. Its statements run through {@link LibsqlExecutable} — declared apart
+ * because `Transaction.execute` takes `@libsql/client`'s own `InStatement`,
+ * which this structural type cannot name (`@libsql/client` is a peer
+ * dependency, not a dependency of this package).
+ */
+export interface LibsqlTransactionLike {
+  commit(): Promise<unknown>;
+  rollback(): Promise<unknown>;
+}
+
+/** The minimal shape of an `@libsql/client` `Client` this adapter relies on. */
+export interface LibsqlClientLike extends LibsqlExecutable {
   batch?: unknown;
+  /**
+   * `@libsql/client`'s explicit transaction. Unlike `execute`, it keeps ONE
+   * connection for the whole block — a pooled client (0.18 and later) borrows
+   * a connection per `execute` and rolls it back when it releases it, so a
+   * `BEGIN`/`COMMIT` pair sent as separate `execute` calls is not a transaction.
+   */
+  transaction?(mode?: "write" | "deferred"): Promise<LibsqlTransactionLike>;
 }
 
 /** Where `sqliteAdapter` should connect, resolved eagerly from its input. */

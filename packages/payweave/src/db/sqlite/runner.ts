@@ -46,6 +46,34 @@ export interface RawResult {
 /** The driver-specific execution primitive each backend implements. */
 export interface RawDriver {
   exec(sql: string, params: readonly unknown[]): Promise<RawResult>;
+  /**
+   * Run `fn` as one atomic unit. Only a driver whose client stops keeping one
+   * connection between `exec` calls must implement this; every other driver
+   * gets the plain {@link beginCommitTransaction} sequence.
+   */
+  transaction?<T>(fn: (tx: RawDriver) => Promise<T>): Promise<T>;
+}
+
+/**
+ * `BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK` over a driver that keeps one
+ * connection between `exec` calls (better-sqlite3, and libSQL clients older
+ * than the per-call connection pooling ones). A pooled client rolls a
+ * connection back when it releases it, so a driver behind one must implement
+ * {@link RawDriver.transaction} with that client's own transaction instead.
+ */
+export async function beginCommitTransaction<T>(
+  driver: RawDriver,
+  fn: (tx: RawDriver) => Promise<T>,
+): Promise<T> {
+  await driver.exec("BEGIN IMMEDIATE", []);
+  try {
+    const result = await fn(driver);
+    await driver.exec("COMMIT", []);
+    return result;
+  } catch (error) {
+    await driver.exec("ROLLBACK", []).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** The uniform surface adapter code is written against. */
@@ -93,16 +121,9 @@ export class AutoQueueRunner implements Runner {
   transaction<T>(fn: (tx: Runner) => Promise<T>): Promise<T> {
     return this.#enqueue(async () => {
       const driver = await this.#getDriver();
-      await driver.exec("BEGIN IMMEDIATE", []);
-      const txRunner = new TransactionRunner(driver);
-      try {
-        const result = await fn(txRunner);
-        await driver.exec("COMMIT", []);
-        return result;
-      } catch (error) {
-        await driver.exec("ROLLBACK", []).catch(() => undefined);
-        throw error;
-      }
+      const run = (inside: (tx: RawDriver) => Promise<T>) =>
+        driver.transaction ? driver.transaction(inside) : beginCommitTransaction(driver, inside);
+      return run((tx) => fn(new TransactionRunner(tx)));
     });
   }
 }
