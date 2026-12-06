@@ -69,7 +69,7 @@ async function startServer(routes: MockRoute[]): Promise<{ server: SetupServer; 
   server.events.on("request:start", ({ request }) => {
     raw.push(request.clone());
   });
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
   return { server, raw };
 }
 

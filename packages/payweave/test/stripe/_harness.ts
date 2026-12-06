@@ -72,7 +72,7 @@ export async function makeStripe(
   server.events.on("request:start", ({ request }) => {
     raw.push(request.clone());
   });
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 
   const resolved = resolvePayweaveConfig({
     stripe: {

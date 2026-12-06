@@ -109,7 +109,7 @@ async function startEdge(routes: MockRoute[]): Promise<Edge> {
   server.events.on("request:start", ({ request }) => {
     raw.push(request.clone());
   });
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 
   async function parse(req: Request): Promise<CapturedRequest> {
     const url = new URL(req.url);
@@ -189,7 +189,7 @@ function makeClient(db: DatabaseAdapter, defaultProvider: "stripe" | "paystack" 
 describe("subscribe() — free non-default plan (§11.4)", () => {
   it("activates locally: subscription row created, active, zero provider calls", async () => {
     const db = await makeDb();
-    edge = await startEdge([]); // onUnhandledRequest: "error" — any provider call fails the test.
+    edge = await startEdge([]); // onUnhandledFrame: "error" — any provider call fails the test.
     const client = makeClient(db);
 
     const result = await client.subscribe({ customerId: "user_free_1", planId: "team-addon" });

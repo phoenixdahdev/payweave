@@ -55,7 +55,7 @@ export async function makeFlutterwave(
   server.events.on("request:start", ({ request }) => {
     raw.push(request.clone());
   });
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 
   const http = new HttpClient({
     baseUrl: FLW_V3_BASE_URL,

@@ -2,7 +2,7 @@
  * `BillingSync` (plans-and-features.md §12, §13). End-to-end against
  * a REAL in-memory sqlite `DatabaseAdapter` and a REAL `createPayweave`
  * client, with MSW mocking only the network edge (never HttpClient/fetch,
- * AGENTS.md §7). `onUnhandledRequest: "error"` doubles as the zero-write proof
+ * AGENTS.md §7). `onUnhandledFrame: "error"` doubles as the zero-write proof
  * throughout: an empty (or narrowly-scoped) route set means ANY unexpected
  * provider call fails the test outright.
  */
@@ -99,7 +99,7 @@ async function startEdge(routes: MockRoute[], extra: RequestHandler[] = []): Pro
   server.events.on("request:start", ({ request }) => {
     raw.push(request.clone());
   });
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 
   async function parse(req: Request): Promise<CapturedRequest> {
     const url = new URL(req.url);
@@ -290,7 +290,7 @@ describe("sync() — content change re-pushes only the changed plan (§12, §13)
     // Second run: ONLY "pro"'s price changed (19 -> 29); "ultra" is the exact
     // same object/content as before. Routes registered ONLY for pro's price
     // rotation + paystack recreation — if ultra (or pro's product) is touched
-    // at all, `onUnhandledRequest: "error"` fails the test.
+    // at all, `onUnhandledFrame: "error"` fails the test.
     const STRIPE_PRICE_ARCHIVE_PRO: MockRoute = {
       method: "post",
       url: `${STRIPE_BASE_URL}/v1/prices/price_pro_v1`,
@@ -356,7 +356,7 @@ describe("sync() — Stripe Product/Price are diffed independently (§12)", () =
     // require a new Paystack plan even though Stripe's Price needs no touch.
     // No Stripe PRICE search/create/update route is registered at all — if
     // the engine ever touched the price for a name-only change,
-    // `onUnhandledRequest: "error"` would fail the test.
+    // `onUnhandledFrame: "error"` would fail the test.
     edge = await startEdge([STRIPE_PRODUCT_UPDATE, PAYSTACK_LIST_EMPTY, PAYSTACK_CREATE_V1]);
     const client = makeClient(db, [freePlan, proRenamed]);
     const result = await client.sync();
@@ -550,7 +550,7 @@ describe("sync() — Flutterwave (plans-and-features.md §12 ⚠️ — verified
   it("sync() skips a configured flutterwave key without erroring — reported via skippedProviders", async () => {
     const db = await makeDb();
     // No flutterwave routes registered at all — if the engine ever attempted
-    // one, `onUnhandledRequest: "error"` would fail the test.
+    // one, `onUnhandledFrame: "error"` would fail the test.
     edge = await startEdge(FIRST_PUSH_ROUTES);
     const client = createPayweave({
       stripe: { secretKey: "sk_test_stripe" },

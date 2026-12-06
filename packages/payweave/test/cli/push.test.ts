@@ -9,7 +9,7 @@
  *      fake with an injected `loadConfig`.
  *   3. End-to-end against a REAL in-memory `sqliteAdapter` + a REAL
  *      `createPayweave` client, with MSW mocking only the network edge
- *      (`onUnhandledRequest: "error"` doubles as the zero-provider-write proof
+ *      (`onUnhandledFrame: "error"` doubles as the zero-provider-write proof
  *      for the abort and idempotent-second-push cases).
  */
 import { describe, expect, it, afterEach } from "vitest";
@@ -566,7 +566,7 @@ async function startEdge(routes: MockRoute[]): Promise<Edge> {
   const server = setupServer(...handlers);
   const raw: Request[] = [];
   server.events.on("request:start", ({ request }) => raw.push(request.clone()));
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
   return { server, requests: () => Promise.resolve(raw), close: () => server.close() };
 }
 
@@ -627,7 +627,7 @@ describe("runPushCommand — end to end (real sqliteAdapter + real createPayweav
     const server = setupServer(...handlers);
     let raw: Request[] = [];
     server.events.on("request:start", ({ request }) => raw.push(request.clone()));
-    server.listen({ onUnhandledRequest: "error" });
+    server.listen({ onUnhandledFrame: "error" });
 
     try {
       const client = createPayweave({

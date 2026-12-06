@@ -188,7 +188,7 @@ describe("runStatusChecks (PW-1003 — cli.md §4)", () => {
           json: { status: "success", message: "ok", data: [] },
         },
       ]);
-      server.listen({ onUnhandledRequest: "error" });
+      server.listen({ onUnhandledFrame: "error" });
 
       const client = createPayweave({
         stripe: { secretKey: "sk_test_harness", maxRetries: 0 },
@@ -216,7 +216,7 @@ describe("runStatusChecks (PW-1003 — cli.md §4)", () => {
           json: { status: false, message: `Invalid key: ${leaked}` },
         },
       ]);
-      server.listen({ onUnhandledRequest: "error" });
+      server.listen({ onUnhandledFrame: "error" });
 
       const client = createPayweave({
         paystack: { secretKey: "sk_test_harness", maxRetries: 0 },
@@ -359,7 +359,7 @@ describe("end-to-end via the real PW-1002 loader (fixture project, MSW)", () => 
     server = await createMswServer([
       { method: "get", url: `${PAYSTACK_BASE_URL}/balance`, json: { status: true, message: "ok", data: [] } },
     ]);
-    server.listen({ onUnhandledRequest: "error" });
+    server.listen({ onUnhandledFrame: "error" });
 
     const c = capture();
     const configPath = join(fixture("root-ts"), "payweave.ts");

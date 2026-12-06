@@ -62,7 +62,7 @@ export async function makePaystack(
   server.events.on("request:start", ({ request }) => {
     raw.push(request.clone());
   });
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 
   const http = new HttpClient({
     baseUrl: PAYSTACK_BASE_URL,
