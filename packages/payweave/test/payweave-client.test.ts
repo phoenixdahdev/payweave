@@ -47,7 +47,7 @@ async function startEdge(routes: MockRoute[]): Promise<EdgeHarness> {
   server.events.on("request:start", ({ request }) => {
     raw.push(request.clone());
   });
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 
   async function parse(req: Request): Promise<CapturedRequest> {
     const url = new URL(req.url);

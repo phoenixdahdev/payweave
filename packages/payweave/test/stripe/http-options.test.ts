@@ -93,7 +93,7 @@ describe("stripe HttpClient over the network edge (MSW)", () => {
     server.events.on("request:start", ({ request }) => {
       captured.push(request.clone());
     });
-    server.listen({ onUnhandledRequest: "error" });
+    server.listen({ onUnhandledFrame: "error" });
 
     const resolved = resolvedStripe({ accountId: "acct_42" });
     const http = new HttpClient(stripeHttpOptions(resolved));

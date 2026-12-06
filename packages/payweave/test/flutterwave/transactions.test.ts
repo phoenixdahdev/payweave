@@ -6,8 +6,11 @@ import { FLW_V3_BASE_URL } from "../../src/core/config";
 import { FlutterwaveClient } from "../../src/flutterwave/client";
 import { makeFlutterwave, type FlutterwaveHarness } from "./_harness";
 
-let h: FlutterwaveHarness;
-afterEach(() => h?.close());
+let h: FlutterwaveHarness | undefined;
+afterEach(() => {
+  h?.close();
+  h = undefined;
+});
 
 describe("transactions.verify (by numeric id)", () => {
   it("GETs /transactions/:id/verify and returns the parsed transaction", async () => {
@@ -91,7 +94,7 @@ describe("transactions.list + iterate", () => {
         return HttpResponse.json(fixture as Record<string, unknown>);
       }),
     );
-    server.listen({ onUnhandledRequest: "error" });
+    server.listen({ onUnhandledFrame: "error" });
     try {
       const client = new FlutterwaveClient(
         new HttpClient({

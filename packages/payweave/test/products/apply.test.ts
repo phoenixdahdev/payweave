@@ -147,7 +147,7 @@ async function startEdge(routes: MockRoute[]): Promise<Edge> {
   const server = await createMswServer(routes);
   const raw: Request[] = [];
   server.events.on("request:start", ({ request }) => raw.push(request.clone()));
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
   async function parse(req: Request): Promise<CapturedRequest> {
     const url = new URL(req.url);
     return { method: req.method, path: url.pathname, rawBody: await req.text() };

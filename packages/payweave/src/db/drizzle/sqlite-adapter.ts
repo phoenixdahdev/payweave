@@ -28,17 +28,25 @@
  * {@link SerialQueue} (below) serializes every operation issued through THIS
  * adapter instance onto one logical FIFO queue, so at most one
  * read-decide-write sequence (or user-visible `transaction()` callback) is
- * ever in flight against the caller's `db` — the same single-connection
- * assumption holds for Drizzle-wrapped sqlite too (a pooled sqlite `db` is
- * not a realistic configuration). `transaction()` still issues REAL `BEGIN
- * IMMEDIATE` / `COMMIT` / `ROLLBACK` (via `db.run(sql\`...\`)`) so a thrown
- * callback rolls back every write the user made inside it (conformance's
- * "transaction — visibility + atomicity" scenario) — internal single-writer
- * helpers (`consume`, `pushVersion`, `linkProviderRef`) rely on the queue
- * alone (their one terminal write is already atomic at the SQLite level; if
- * anything before it throws, nothing was written).
+ * ever in flight against the caller's `db`. `transaction()` still runs a REAL
+ * transaction so a thrown callback rolls back every write the user made
+ * inside it (conformance's "transaction — visibility + atomicity" scenario) —
+ * internal single-writer helpers (`consume`, `pushVersion`,
+ * `linkProviderRef`) rely on the queue alone (their one terminal write is
+ * already atomic at the SQLite level; if anything before it throws, nothing
+ * was written).
+ *
+ * WHICH transaction depends on the driver behind `db`. A `better-sqlite3`-backed
+ * `db` keeps one connection, so a plain `BEGIN IMMEDIATE` / `COMMIT` pair (via
+ * `db.run(sql\`...\`)`) is right. `@libsql/client` 0.18 and later borrows a
+ * connection per `execute` and rolls it back when it releases it, so that pair
+ * runs on two different connections and commits nothing — there the adapter
+ * takes drizzle's `db.transaction()`, which uses the client's own transaction
+ * and holds the one connection for the whole block. The queue above is what
+ * makes that safe for `:memory:` databases: the pool has a single connection,
+ * and the queue guarantees no second operation competes for it.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, entityKind, eq, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { PayweaveNotFoundError } from "../../core/errors";
 import { currentPeriod } from "../../products/period";
@@ -101,6 +109,11 @@ class TopLevelRunner implements SqliteRunner {
 
   transaction<T>(db: SqliteDrizzleDb, fn: (tx: DatabaseAdapter) => Promise<T>): Promise<T> {
     return this.#queue.run(async () => {
+      if (holdsItsOwnTransaction(db)) {
+        return db.transaction((tx) =>
+          fn(buildSqliteAdapter(tx as unknown as SqliteDrizzleDb, new NestedRunner())),
+        );
+      }
       await db.run(sql`BEGIN IMMEDIATE`);
       try {
         const nested = buildSqliteAdapter(db, new NestedRunner());
@@ -117,6 +130,17 @@ class TopLevelRunner implements SqliteRunner {
       }
     });
   }
+}
+
+/**
+ * Whether `db`'s driver pools connections, and therefore needs its own
+ * explicit transaction instead of a `BEGIN` / `COMMIT` pair the pool splits
+ * across two connections. Only `drizzle-orm/libsql` sessions sit behind such a
+ * client today; see the module header.
+ */
+function holdsItsOwnTransaction(db: SqliteDrizzleDb): boolean {
+  const session = (db as { session?: { constructor?: { [entityKind]?: string } } }).session;
+  return session?.constructor?.[entityKind] === "LibSQLSession";
 }
 
 /** Bound to an already-open transaction — reentrant, no nested `BEGIN`. */
